@@ -158,12 +158,14 @@ namespace Neonage.SmartTools
     [NoAutoStaticsCleanup]
     internal static partial class R
     {
+        static readonly Assembly HierarchyV2Assembly = typeof(BaseListViewController).Assembly;
+        static readonly string HierarchyV2Namespace = "UnityEngine.UIElements.HierarchyV2";
         static readonly object[] Args1 = new object[1];
 
         [NoAutoStaticsCleanup]
         public static class CollectionView
         {
-            public static readonly Type Type = typeof(VisualElement).Assembly.GetType("UnityEngine.UIElements.HierarchyV2.CollectionView");
+            public static readonly Type Type = HierarchyV2Assembly.GetType($"{HierarchyV2Namespace}.CollectionView");
             public static readonly PropertyInfo fixedItemHeight = Type.GetProperty("fixedItemHeight", BindingFlags.Public | BindingFlags.Instance);
             public static readonly MethodInfo RefreshItems = Type.GetMethod("RefreshItems", BindingFlags.Public | BindingFlags.Instance);
 
@@ -198,7 +200,7 @@ namespace Neonage.SmartTools
         [NoAutoStaticsCleanup]
         public static class MultiColumnLayoutConfiguration
         {
-            public static readonly Type Type = typeof(VisualElement).Assembly.GetType("UnityEngine.UIElements.HierarchyV2.MultiColumnLayoutConfiguration");
+            public static readonly Type Type = HierarchyV2Assembly.GetType($"{HierarchyV2Namespace}.MultiColumnLayoutConfiguration");
             public static readonly PropertyInfo columns = Type.GetProperty("columns", BindingFlags.Public | BindingFlags.Instance);
 
             public static Wrapper Wrap(object obj) => new() { obj = obj };

@@ -22,11 +22,12 @@ namespace Neonage.SmartTools
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label) => OnIMGUI(position, property, label, fieldInfo);
 
         public static PropertyField CreateField(SerializedProperty property, string label, FieldInfo fieldInfo)
-        {   
+        {
             if (property.propertyPath.Contains("m_PersistentCalls.m_Calls.Array.")) // skip UnityEvents
             {
-                return new PropertyField(property) { label = "" };
+                return null;
             }
+            
             var propertyField = new PropertyField(property);
 
             if (property.propertyType == SerializedPropertyType.ObjectReference)
