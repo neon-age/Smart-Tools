@@ -38,7 +38,6 @@ namespace Neonage.SmartTools
         }
         internal static Dictionary<HierarchyWindow, HierarchyViewCustomData> RegisteredViews = new();
         static StyleSheet CustomStyleSheet;
-        static List<Component> ComponentsTempList = new();
 
         static SmartHierarchyUI()
         {
@@ -95,12 +94,9 @@ namespace Neonage.SmartTools
             SetHorizontalSpacing(item, prefs.horizontalSpacing);
 
             var setActiveToggle = notDisabledItemContainer.Q<SetActiveToggle>();
-            var componentsBar = item.RightCustomContainer.Q<ComponentsBar>();
 
             if (setActiveToggle != null)
                 setActiveToggle.style.display = DisplayStyle.None; 
-            if (componentsBar != null)
-                componentsBar.style.display = DisplayStyle.None;
             
             if (item.Handler is not HierarchyGameObjectHandler handler) 
                 return;
@@ -108,18 +104,6 @@ namespace Neonage.SmartTools
             bool hasGO = go;
             if (!hasGO)
                 return;
-            
-            if (prefs.componentsBarVisibility != SmartToolsPrefs.Hierarchy.ComponentsBarVisibility.Disabled)
-            {
-                componentsBar ??= new ComponentsBar();
-                item.RightCustomContainer.Add(componentsBar);
-
-                ComponentsTempList.Clear();
-                go.GetComponents(ComponentsTempList);
-                componentsBar.Bind(ComponentsTempList);
-                componentsBar.style.display = DisplayStyle.Flex;
-                componentsBar.EnableInClassList("components-bar-always-visible", prefs.componentsBarVisibility == SmartToolsPrefs.Hierarchy.ComponentsBarVisibility.AlwaysVisible);
-            }
 
             if (prefs.inlineActiveToggle)
             {

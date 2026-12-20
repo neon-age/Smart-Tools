@@ -18,9 +18,8 @@ namespace Neonage.SmartTools
         {
             public enum ComponentsBarVisibility
             {
-                Disabled,
-                WhenHoveringOrSelected,
-                AlwaysVisible,
+                WhenHoveringOrSelected = 1,
+                AlwaysVisible = 2,
             }
 
             public bool useCompactToolbar = true;

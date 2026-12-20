@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.1.8] - 2026-12-20
+* Moved components bar into Components Column
+
 ## [0.1.7] - 2026-12-20
 * Support Unity 7
 

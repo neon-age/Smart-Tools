@@ -14,8 +14,8 @@ namespace Neonage.SmartTools
 
         public string LibraryPath => Path.Combine(Application.dataPath.Remove(Application.dataPath.Length - 7, 7), "Library", $"{AssetName}.{AssetExtension}");
     }
-    [NoAutoStaticsCleanup]
-    internal abstract class SingletonPrefs<T> : SingletonEditorPrefs where T : SingletonEditorPrefs
+    [AutoStaticsCleanup]
+    internal abstract partial class SingletonPrefs<T> : SingletonEditorPrefs where T : SingletonEditorPrefs
     {
         public static T Instance => Load();
         static T _Instance;

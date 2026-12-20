@@ -12,7 +12,6 @@ namespace Neonage.SmartTools
 
         public ComponentsBar()
         {
-            style.flexDirection = FlexDirection.Row;
         }
 
         static void OnClick(ClickEvent evt)
@@ -38,6 +37,9 @@ namespace Neonage.SmartTools
                     elements.Add(element);
                 }
             }
+            
+            this.Add(new VisualElement { style = { flexGrow = 1 }});
+            
             for (int i = componentsCount - 1; i >= 0; i--)
             {
                 var component = components[i];
@@ -48,12 +50,10 @@ namespace Neonage.SmartTools
                     continue;
                 if (component.hideFlags == HideFlags.HideInInspector)
                     continue;
-                element.style.width = 16;
-                element.style.height = 16;
                 element.userData = component;
                 var componentContent = EditorGUIUtility.ObjectContent(component, component.GetType());
                 element.iconImage = (Texture2D)componentContent.image;
-                element.tooltip = componentContent.text;
+                element.tooltip = ObjectNames.GetInspectorTitle(component).Replace(" (Script)", "");
                 this.Add(element);
             }
         }

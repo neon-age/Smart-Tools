@@ -21,6 +21,16 @@ SetActiveToggle.toggle-object-disabled
 ComponentsBar
 {
     opacity: 0;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    overflow: hidden;
+}
+ComponentsBar Button
+{
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
 }
 ComponentsBar.components-bar-always-visible
 {
@@ -30,7 +40,7 @@ ComponentsBar.components-bar-always-visible
 {
     opacity: 1;
 }
-HierarchyViewItemContainer:hover ComponentsBar
+CellRow:hover ComponentsBar
 {
     opacity: 1;
 }
