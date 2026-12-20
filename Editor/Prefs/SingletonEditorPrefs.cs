@@ -1,8 +1,8 @@
 
 using UnityEngine;
 using UnityEditor;
-using Unity.Scripting.LifecycleManagement;
 using System.IO;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Neonage.SmartTools
 {
@@ -13,36 +13,30 @@ namespace Neonage.SmartTools
         public virtual string AssetExtension => "asset";
 
         public string LibraryPath => Path.Combine(Application.dataPath.Remove(Application.dataPath.Length - 7, 7), "Library", $"{AssetName}.{AssetExtension}");
-    }
-    [AutoStaticsCleanup]
-    internal abstract partial class SingletonPrefs<T> : SingletonEditorPrefs where T : SingletonEditorPrefs
-    {
-        public static T Instance => Load();
-        static T _Instance;
-    
-        public static T Load()
+
+        protected static T Load<T>(ref T instance) where T : SingletonEditorPrefs
         {
-            if (_Instance)
-                return _Instance;
-            _Instance = ScriptableObject.CreateInstance<T>();
+            if (instance)
+                return instance;
+            instance = CreateInstance<T>();
 
             string json;
-            if (File.Exists(_Instance.LibraryPath))
-                json = File.ReadAllText(_Instance.LibraryPath);
+            if (File.Exists(instance.LibraryPath))
+                json = File.ReadAllText(instance.LibraryPath);
             else
-                json = EditorPrefs.GetString(_Instance.PrefsKey);
+                json = EditorPrefs.GetString(instance.PrefsKey);
             
-            EditorJsonUtility.FromJsonOverwrite(json, Instance);
-            return _Instance;
+            EditorJsonUtility.FromJsonOverwrite(json, instance);
+            return instance;
         }
 
-        public static string Save()
+        protected static string Save<T>(T instance) where T : SingletonEditorPrefs
         {
-            if (!_Instance)
+            if (!instance)
                 return default;
-            var json = EditorJsonUtility.ToJson(_Instance, true);
-            File.WriteAllText(_Instance.LibraryPath, json);
-            EditorPrefs.SetString(_Instance.PrefsKey, json);
+            var json = EditorJsonUtility.ToJson(instance, true);
+            File.WriteAllText(instance.LibraryPath, json);
+            EditorPrefs.SetString(instance.PrefsKey, json);
             return json;
         }
     }

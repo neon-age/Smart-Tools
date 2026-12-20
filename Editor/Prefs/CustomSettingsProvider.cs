@@ -9,6 +9,8 @@ namespace Neonage.SmartTools
 {
     internal abstract class CustomSettingsProvider : SettingsProvider
     {
+        SerializedObject serializedObject;
+
         internal CustomSettingsProvider(string path, SettingsScope scope) : base(path, scope) {}
 
         public abstract void OnSerializedObjectChanged(SerializedObject so);
@@ -33,11 +35,11 @@ namespace Neonage.SmartTools
             return root;
         }
 
-        public VisualElement OnCreateUI(ScriptableObject prefs, string searchContext, VisualElement windowRoot)
+        public VisualElement CreateDefaultUI(ScriptableObject prefs, string searchContext, VisualElement windowRoot)
         {
             try
             {
-                var serializedObject = new SerializedObject(prefs);
+                serializedObject = new SerializedObject(prefs);
                 serializedObject.Update();
 
                 var root = CreateDefaultRootWithTitle(serializedObject);

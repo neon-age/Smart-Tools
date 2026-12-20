@@ -17,10 +17,32 @@ namespace Neonage.SmartTools
             keywords = new HashSet<string>(new[] { "Smart", "Tools", "Hierarchy", "Inspector", "Scene View" })
         };
 
+        string searchContext;
+        VisualElement windowRoot;
+
         public override void OnActivate(string searchContext, VisualElement windowRoot)
         {
-            var root = OnCreateUI(SmartToolsPrefs.Instance, searchContext, windowRoot);
+            this.searchContext = searchContext;
+            this.windowRoot = windowRoot;
+            EditorApplication.playModeStateChanged += OnPlayModeChanged;
+            CreateUI();
+        }
 
+        public override void OnDeactivate()
+        {
+            EditorApplication.playModeStateChanged -= OnPlayModeChanged;
+        }
+
+        void OnPlayModeChanged(PlayModeStateChange state)
+        {
+            if (state == PlayModeStateChange.EnteredPlayMode || state == PlayModeStateChange.EnteredEditMode)
+                CreateUI();
+        }
+
+        void CreateUI()
+        {
+            windowRoot.Clear();
+            var root = CreateDefaultUI(SmartToolsPrefs.Instance, searchContext, windowRoot);
             root.styleSheets.Add(Resources.Load<StyleSheet>("StyleSheets/SmartToolsPrefsProvider"));
         }
 

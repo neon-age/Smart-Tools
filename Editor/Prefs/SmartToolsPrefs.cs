@@ -1,11 +1,18 @@
 
 using UnityEngine;
 using System;
+using UnityEditor;
+using System.IO;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Neonage.SmartTools
 {
-    internal class SmartToolsPrefs : SingletonPrefs<SmartToolsPrefs>
+    internal partial class SmartToolsPrefs : SingletonEditorPrefs
     {
+        [NoAutoStaticsCleanup] static SmartToolsPrefs _Instance;
+        public static SmartToolsPrefs Instance => Load(ref _Instance);
+        public static void Save() => Save(_Instance);
+
         public override string AssetName => "SmartToolsPrefs";
         public override string PrefsKey => $"Neonage.SmartTools";
 
