@@ -49,12 +49,7 @@ namespace Neonage.SmartTools
         public override void OnSerializedObjectChanged(SerializedObject so)
         {
             SmartToolsPrefs.Save();
-
-            foreach (var (window, windowData) in SmartHierarchyUI.RegisteredViews)
-            {
-                windowData.markForRebuild = true;
-                window.Repaint();
-            }
+            SmartHierarchyUI.ForceRepaintAll();
         }
     }
 }

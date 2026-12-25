@@ -1,11 +1,13 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Unity.Hierarchy;
 using Unity.Hierarchy.Editor;
 using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
+using UnityEditor.Toolbars;
 using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -16,15 +18,39 @@ namespace Neonage.SmartTools
     [NoAutoStaticsCleanup]
     internal static class SmartHierarchyUI
     {
-        internal class HierarchyViewCustomData
+        internal const int DefaultIndentStep = 14; // match HierarchyViewItem.k_IndentWidth
+        
+        internal const bool IsUnity7 = 
+        #if UNITY_7000_0_OR_NEWER
+        true;
+        #else
+        false;
+        #endif
+
+        internal class HierarchyViewData
         {
+            public SmartToolsPrefs.Hierarchy prefs;
             public HierarchyWindow window;
             public VisualElement root;
             public Toolbar toolbar;
-            public VisualElement columnsHeader;
             public R.HierarchyView.Wrapper hierarchyView;
             public R.CollectionView.Wrapper collectionView;
+            public VisualElement nameColumn;
+            public VisualElement columnsHeader;
+            public VisualElement columnsHeaderContainer;
+            public List<(Column, VisualElement)> columns = new();
+            public List<SmartHierarchyModule> modules = new();
+            
+            public bool IsDefaultIndentStep => IndentStep == DefaultIndentStep;
+            public float DefaultIndentStep => SmartHierarchyUI.DefaultIndentStep;
+            public float BaseIndentOffset => DefaultIndentStep - IndentStep;
+            public float IndentStep01 => IndentStep / DefaultIndentStep;
+            public float BaseIndent { get; set; }
+            public float IndentStep { get; set; }
+
             public bool markForRebuild;
+            public bool hasActiveColumn;
+            public int layerColumnIndex;
 
             public void RebuildIfNeeded()
             {
@@ -32,171 +58,245 @@ namespace Neonage.SmartTools
                 {
                     markForRebuild = false;
                     collectionView.RefreshItems();
+                    foreach (var module in modules)
+                        module.OnForcedRepaint();
                     window.Repaint();
                 }
             }
         }
-        internal static Dictionary<HierarchyWindow, HierarchyViewCustomData> RegisteredViews = new();
+
+        internal static Dictionary<HierarchyView, HierarchyViewData> RegisteredViews = new();
         static StyleSheet CustomStyleSheet;
+
+        static int EditorTick;
+        static int LastBindTick;
+        static SmartToolsPrefs.Hierarchy Prefs;
 
         static SmartHierarchyUI()
         {
             RegisteredViews.Clear();
+            EditorApplication.update += OnEditorUpdate;
+            EditorApplication.hierarchyChanged += OnHierarchyChanged;
             HierarchyWindow.BindViewItem += OnBindViewItem;
+            HierarchyWindow.UnbindViewItem += OnUnbindViewItem;
+            HierarchyWindow.UnbindView += OnUnbindView;
             CustomStyleSheet = Resources.Load<StyleSheet>("StyleSheets/SmartHierarchyUI");
         }
 
+        static void OnEditorUpdate() 
+        { 
+            EditorTick++;
+            foreach (var view in RegisteredViews.Values)
+            {
+                foreach (var module in view.modules)
+                    module.OnEditorUpdate();
+            }
+        }
+        static void OnHierarchyChanged()
+        {
+            foreach (var view in RegisteredViews.Values)
+            {
+                foreach (var module in view.modules)
+                    module.OnHierarchyChanged();
+            }
+        }
+
+        public static void ForceRepaintAll()
+        {
+            foreach (var (window, windowData) in RegisteredViews)
+            {
+                windowData.markForRebuild = true;
+                //window.Repaint();
+            }
+        }
+
+        static void OnUnbindView(HierarchyWindow window, HierarchyView hierarchyView)
+        {
+            if (RegisteredViews.TryGetValue(hierarchyView, out var view))
+            {
+                RegisteredViews.Remove(hierarchyView);
+                foreach (var module in view.modules)
+                    module.OnUnbindView();
+            }
+        }
+
+        static void OnUnbindViewItem(HierarchyWindow window, HierarchyView hierarchyView, HierarchyViewItem item)
+        {
+            if (!RegisteredViews.TryGetValue(hierarchyView, out var view))
+                return;
+            foreach (var module in view.modules)
+                module.OnUnbindViewItem(item);
+        }
         static void OnBindViewItem(HierarchyWindow window, HierarchyView hierarchyView, HierarchyViewItem item)
         {
-            var prefs = SmartToolsPrefs.Instance.hierarchy;
+            Prefs = SmartToolsPrefs.Instance.hierarchy;
 
-            if (!RegisteredViews.TryGetValue(window, out var viewData))
+            if (!RegisteredViews.TryGetValue(hierarchyView, out var view))
             {
-                RegisteredViews.Add(window, viewData = new()
+                var collectionView = hierarchyView.Q(className: "unity-collection-view");
+                var columnsHeader = collectionView.Q("unity-multi-column-view__header-container");
+
+                view = new()
                 {
+                    prefs = Prefs,
                     window = window,
                     root = hierarchyView.parent,
                     toolbar = hierarchyView.parent.Q<Toolbar>(className: "hierarchy-toolbar"),
-                    columnsHeader = hierarchyView.Q("unity-multi-column-view__header-container"),
                     hierarchyView = R.HierarchyView.Wrap(hierarchyView),
-                    collectionView = R.CollectionView.Wrap(hierarchyView.Q(className: "unity-collection-view")),
-                });
+                    collectionView = R.CollectionView.Wrap(collectionView),
+                    columnsHeader = columnsHeader,
+                    columnsHeaderContainer = columnsHeader.Q(className: "unity-multi-column-header__scrollable-columns-container"),
+                };
+                RegisteredViews.Add(hierarchyView, view);
                 
                 if (CustomStyleSheet != null)
-                    viewData.root.styleSheets.Add(CustomStyleSheet);
+                    view.root.styleSheets.Add(CustomStyleSheet);
 
-                viewData.root.schedule.Execute(viewData.RebuildIfNeeded).Every(30);
-
+                view.root.schedule.Execute(view.RebuildIfNeeded).Every(50);
+                AddShowColumnsToggle(view.toolbar);
                 //AddSettingsButton(viewData.toolbar);
+
+                view.modules.Add(new HierarchyNestingBranches(view));
+                view.modules.Add(new HierarchyCustomIndentStep(view));
+
+                foreach (var module in view.modules)
+                    module.OnBindView();
             }
 
             var notDisabledItemContainer = item.parent; // parent of HierarchyViewItem is not marked with .unity-disabled when object is disabled
-            
-            viewData.toolbar.EnableInClassList("compact-toolbar", prefs.useCompactToolbar);
-            viewData.columnsHeader.EnableInClassList("hide-columns", prefs.hideColumnsHeader);
+            var nameCell = notDisabledItemContainer.parent;
+            var cellsContainer = nameCell.parent;
+            var leftContainer = item.LeftCustomContainer.parent;
+            var itemContainer = leftContainer.parent;
+            var cellContainer = itemContainer.parent.parent.parent;
+            var foldoutToggle = leftContainer.Q(className: "unity-foldout__toggle");
 
-            foreach (var _c in viewData.hierarchyView.ListViewLayoutConfiguration.columns)
+            view.nameColumn = view.columnsHeaderContainer.Q(name:"HierarchyViewColumn Name");
+            
+            if (LastBindTick != EditorTick)
             {
-                if (_c is not HierarchyViewColumn column || column.title == "Name")
-                    continue;
-                if (prefs.unlockColumnsMinWidth)
-                    column.minWidth = 14;
+                LastBindTick = EditorTick;
 
-                //var id = column.Descriptor.Id;
-                //if (id == "Visibility" || id == "Picking")
-                //    column.width = 14;
-            }
+                var useCompactToolbar = !IsUnity7;
+                view.toolbar.EnableInClassList("compact-toolbar", useCompactToolbar);
+                view.columnsHeader.EnableInClassList("hide-columns", Prefs.hideColumnsHeader);
             
-            var itemHeight = prefs.itemHeight;
-            if (viewData.collectionView.fixedItemHeight != itemHeight)
-                viewData.collectionView.fixedItemHeight = itemHeight;
+                var columns = view.columnsHeaderContainer.Children().ToList();
+                view.columns.Clear();
+                view.hasActiveColumn = false;
+                view.layerColumnIndex = -1;
 
-            SetHorizontalSpacing(item, prefs.horizontalSpacing);
+                var columnIndex = 0;
+                foreach (var column in view.hierarchyView.ListViewLayoutConfiguration.columns)
+                {
+                    if (!column.visible)
+                        continue;
+                    var name = column.name;
+                    if (name != "Name")
+                    {
+                        if (Prefs.unlockColumnsMinWidth)
+                            column.minWidth = 16;
+                    }
+                    if (name == "GameObject/Active")
+                    {
+                        view.hasActiveColumn = true;
+                        //column.title = null;
+                        //column.icon = EditorGUIUtility.IconContent("d_Toggle Icon").image as Texture2D;
+                    }
+                    if (name == "GameObject/Layer")
+                    {
+                        view.layerColumnIndex = columnIndex;
+                        //column.title = null;
+                        //column.icon = EditorGUIUtility.IconContent("d_SceneLayersToggle").image as Texture2D;
+                    }
+                    if (columnIndex < columns.Count)
+                        view.columns.Add((column, columns[columnIndex]));
+                    columnIndex++;
+                }
+            }
+
+            var itemHeight = Prefs.itemHeight;
+            if (view.collectionView.fixedItemHeight != itemHeight)
+                view.collectionView.fixedItemHeight = itemHeight;
+
+            var isCompactBaseIndent = Prefs.baseIndent == SmartToolsPrefs.Hierarchy.BaseIndent.Compact;
+            leftContainer.style.marginLeft = isCompactBaseIndent ? -2 : 0;
+            if (foldoutToggle != null)
+                foldoutToggle.style.marginRight = isCompactBaseIndent ? 0 : 2;
 
             var setActiveToggle = notDisabledItemContainer.Q<SetActiveToggle>();
 
             if (setActiveToggle != null)
                 setActiveToggle.style.display = DisplayStyle.None; 
+
+            var leftTranslate = leftContainer.style.translate.value;
+            leftTranslate.x = (int)(view.BaseIndentOffset + leftTranslate.x.value / DefaultIndentStep * Prefs.horizontalSpacing);
+            leftContainer.style.translate = leftTranslate;
+            leftContainer.style.marginRight = Prefs.allowNameOverflow ? -300 : leftTranslate.x;
+                
+            var nameOverflow = Prefs.allowNameOverflow ? Overflow.Visible : Overflow.Hidden;
+            leftContainer.style.overflow = nameOverflow;
+            itemContainer.style.overflow = nameOverflow;
+            cellContainer.style.overflow = nameOverflow;
             
-            if (item.Handler is not HierarchyGameObjectHandler handler) 
-                return;
-            var go = handler.GetGameObject(item.Node);
-            bool hasGO = go;
-            if (!hasGO)
-                return;
-
-            if (prefs.inlineActiveToggle)
+            if (TryGetGameObject(item, out var go)) 
             {
-                setActiveToggle ??= new SetActiveToggle() { style = { position = Position.Absolute, left = 0 }};
-                notDisabledItemContainer.Add(setActiveToggle);
+                if (Prefs.inlineActiveToggle)
+                {
+                    setActiveToggle ??= new SetActiveToggle() { style = { position = Position.Absolute, left = 0 }};
+                    setActiveToggle.style.marginTop = IsUnity7 ? 0 : 1;
+                    notDisabledItemContainer.Add(setActiveToggle);
 
-                setActiveToggle.Bind(go);
-                setActiveToggle.style.display = DisplayStyle.Flex;
+                    setActiveToggle.Bind(go);
+                    setActiveToggle.style.display = view.hasActiveColumn ? DisplayStyle.None : DisplayStyle.Flex;
+                }
             }
+
+            view.BaseIndent = (isCompactBaseIndent ? 10f : 12f) + view.BaseIndentOffset;
+            view.IndentStep = Prefs.horizontalSpacing;
+
+            foreach (var module in view.modules)
+                module.OnBindViewItem(item);
         }
 
-        static void SetHorizontalSpacing(HierarchyViewItem item, float spacing)
+        public static bool TryGetGameObject(HierarchyViewItem item, out GameObject go)
         {
-            var leftContainer = item.LeftCustomContainer.parent;
-            var leftTranslate = leftContainer.style.translate.value;
-            if (leftTranslate.x.value > 15f)
-            {
-                leftTranslate.x = (int)(leftTranslate.x.value / 14f * spacing);
-                leftContainer.style.translate = leftTranslate;
-            }
+            if (item.Handler is HierarchyGameObjectHandler handler)
+                return go = handler.GetGameObject(item.Node);
+            go = null;
+            return false;
         }
 
         //static void AddSettingsButton(Toolbar toolbar)
         //{
-        //    var settingsButton = new ToolbarButton { iconImage = (Texture2D)EditorGUIUtility.IconContent("d_EditorSettings Icon").image };
-        //    settingsButton.clicked += () => SettingsService.OpenUserPreferences("Preferences/Smart Tools");
-        //    settingsButton.style.maxWidth = 28;
-        //    var settingsButtonIcon = settingsButton.Q<Image>();
-        //    settingsButtonIcon.style.maxHeight = 16;
-        //    settingsButtonIcon.style.maxWidth = 16;
-        //    settingsButtonIcon.style.marginBottom = 1;
-        //    toolbar.Add(settingsButton);
+        //    var button = new ToolbarButton { iconImage = (Texture2D)EditorGUIUtility.IconContent("EditorSettings Icon").image };
+        //    button.clicked += () => SettingsService.OpenUserPreferences("Preferences/Smart Tools");
+        //    button.style.maxWidth = 28;
+        //    var icon = button.Q<Image>();
+        //    icon.style.maxHeight = 16;
+        //    icon.style.maxWidth = 16;
+        //    icon.style.marginBottom = 1;
+        //    toolbar.Add(button);
         //}
-    }
-
-    [NoAutoStaticsCleanup]
-    internal static partial class R
-    {
-        static readonly Assembly HierarchyV2Assembly = typeof(BaseListViewController).Assembly;
-        static readonly string HierarchyV2Namespace = "UnityEngine.UIElements.HierarchyV2";
-        static readonly object[] Args1 = new object[1];
-
-        [NoAutoStaticsCleanup]
-        public static class CollectionView
+        static void AddShowColumnsToggle(Toolbar toolbar)
         {
-            public static readonly Type Type = HierarchyV2Assembly.GetType($"{HierarchyV2Namespace}.CollectionView");
-            public static readonly PropertyInfo fixedItemHeight = Type.GetProperty("fixedItemHeight", BindingFlags.Public | BindingFlags.Instance);
-            public static readonly MethodInfo RefreshItems = Type.GetMethod("RefreshItems", BindingFlags.Public | BindingFlags.Instance);
-
-            public static Wrapper Wrap(VisualElement obj) => new() { obj = obj };
-            public struct Wrapper
+            var button = new EditorToolbarToggle
             {
-                public VisualElement obj;
-                public float fixedItemHeight 
-                { 
-                    get => (float)CollectionView.fixedItemHeight.GetValue(obj); 
-                    set => CollectionView.fixedItemHeight.SetValue(obj, value); 
-                }
-                public void RefreshItems(bool forceBindItem = true) { Args1[0] = forceBindItem; CollectionView.RefreshItems.Invoke(obj, Args1); }
-            }
+                value = !Prefs.hideColumnsHeader,
+                tooltip = "Show Columns",
+                icon = (Texture2D)EditorGUIUtility.IconContent("Filter Icon").image,
+            };
+            button.RegisterValueChangedCallback(evt =>
+            {
+                Prefs.hideColumnsHeader = !evt.newValue;
+                SmartHierarchyUI.ForceRepaintAll();
+            });
+            button.style.maxWidth = 28;
+            var icon = button.Q<Image>();
+            icon.style.maxHeight = 16;
+            icon.style.maxWidth = 16;
+            icon.style.marginTop = 1;
+            toolbar.Add(button);
         }
-        [NoAutoStaticsCleanup]
-        public static class HierarchyView
-        {
-            public static readonly Type Type = typeof(Unity.Hierarchy.HierarchyView);
-            public static readonly PropertyInfo ListViewLayoutConfiguration = Type.GetProperty("ListViewLayoutConfiguration", BindingFlags.NonPublic | BindingFlags.Instance);
-
-            public static Wrapper Wrap(Unity.Hierarchy.HierarchyView obj) => new() { obj = obj };
-            public struct Wrapper
-            {
-                public Unity.Hierarchy.HierarchyView obj;
-                public MultiColumnLayoutConfiguration.Wrapper ListViewLayoutConfiguration 
-                { 
-                    get => MultiColumnLayoutConfiguration.Wrap(HierarchyView.ListViewLayoutConfiguration.GetValue(obj)); 
-                }
-            }
-        }   
-        [NoAutoStaticsCleanup]
-        public static class MultiColumnLayoutConfiguration
-        {
-            public static readonly Type Type = HierarchyV2Assembly.GetType($"{HierarchyV2Namespace}.MultiColumnLayoutConfiguration");
-            public static readonly PropertyInfo columns = Type.GetProperty("columns", BindingFlags.Public | BindingFlags.Instance);
-
-            public static Wrapper Wrap(object obj) => new() { obj = obj };
-            public struct Wrapper
-            {
-                public object obj;
-                public Columns columns 
-                { 
-                    get => MultiColumnLayoutConfiguration.columns.GetValue(obj) as Columns; 
-                    set => MultiColumnLayoutConfiguration.columns.SetValue(obj, value); 
-                }
-            }
-        }  
     }
 }

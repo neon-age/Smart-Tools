@@ -30,6 +30,12 @@ namespace Neonage.SmartTools
             {
                 var prefs = SmartToolsPrefs.Instance.hierarchy;
 
+                cell.IsDefaultValue = false; // force cell to be always visible
+
+                var componentsBar = cell.Q<ComponentsBar>();
+                if (componentsBar != null)
+                    componentsBar.style.display = DisplayStyle.None;
+
                 if (cell.Handler is not HierarchyGameObjectHandler handler) 
                     return;
                 var go = handler.GetGameObject(cell.Node);
@@ -37,13 +43,8 @@ namespace Neonage.SmartTools
                 if (!hasGO)
                     return;
 
-                cell.IsDefaultValue = false; // force cell to be always visible
-
-                ComponentsBar componentsBar;
-                if (cell.childCount == 0)
+                if (componentsBar == null)
                     cell.Add(componentsBar = new ComponentsBar());
-                else
-                    componentsBar = (ComponentsBar)cell[0];
 
                 ComponentsTempList.Clear();
                 go.GetComponents(ComponentsTempList);

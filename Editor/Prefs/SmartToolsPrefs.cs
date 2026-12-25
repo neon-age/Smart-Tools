@@ -28,8 +28,17 @@ namespace Neonage.SmartTools
                 WhenHoveringOrSelected = 1,
                 AlwaysVisible = 2,
             }
+            public enum BaseIndent
+            {
+                Normal,
+                Compact
+            }
 
-            public bool useCompactToolbar = true;
+            public BaseIndent baseIndent = BaseIndent.Compact;
+            public bool allowNameOverflow = true;
+            [Space]
+            public bool showNestingBranches = true;
+            [Space]
             public bool hideColumnsHeader = false;
             public bool unlockColumnsMinWidth = true;
             [Space]

@@ -1,5 +1,5 @@
-<!-- Auto generated from 'D:/Unity/Github/Odd-Fish/Packages/com.neonage.smart-tools/Runtime/Neonage.SmartTools.Runtime.asmdef' -->
-<Project Sdk="Unity.Test.Sdk">
+<!-- Auto generated from 'D:/Unity/Packages/Smart-Tools/Runtime/Neonage.SmartTools.Runtime.asmdef' -->
+<Project Sdk="Unity.Sdk">
   <PropertyGroup>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
@@ -7,11 +7,6 @@
     <AssemblyName>Neonage.SmartTools.Runtime</AssemblyName>
     <RootNamespace>Neonage.SmartTools</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <CompilerResponseFile>$(SolutionDir)Library/MSBuild/ResponseFiles/Neonage.SmartTools.Runtime.rsp</CompilerResponseFile>
-    <IsUnityTestAssembly>false</IsUnityTestAssembly>
-  </PropertyGroup>
-  <PropertyGroup>
-    <UnityPlatformInclude>Editor</UnityPlatformInclude>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="**/*.cs" Exclude="**/.*" />
@@ -38,7 +33,5 @@
   <ItemGroup>
     <UpmProjectReference Include="UnityEngine.UI.gen.csproj" />
     <UpmProjectReference Include="UnityEditor.UI.gen.csproj" />
-    <UpmProjectReference Include="UnityEngine.TestRunner.gen.csproj" />
-    <UpmProjectReference Include="UnityEditor.TestRunner.gen.csproj" />
   </ItemGroup>
 </Project>

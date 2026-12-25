@@ -1,4 +1,5 @@
 
+using System;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
@@ -16,8 +17,11 @@ namespace Neonage.SmartTools
 
         static void OnClick(ClickEvent evt)
         {
+            var component = (UnityEngine.Object)(evt.target as VisualElement).userData;
+            if (DataComponentUtil.IsDataComponentWrapper(component))
+                return;
             // TODO: custom popup window
-            EditorUtility.OpenPropertyEditor((evt.target as VisualElement).userData as Component);
+            EditorUtility.OpenPropertyEditor(component);
         }
 
         public void Bind(List<Component> components)
@@ -50,10 +54,12 @@ namespace Neonage.SmartTools
                     continue;
                 if (component.hideFlags == HideFlags.HideInInspector)
                     continue;
+                var type = component.GetType();
+                var isDataComponent = DataComponentUtil.IsDataComponentWrapper(component);
                 element.userData = component;
-                var componentContent = EditorGUIUtility.ObjectContent(component, component.GetType());
+                element.tooltip = isDataComponent ? DataComponentUtil.GetDataComponentName(component) : ObjectNames.GetInspectorTitle(component).Replace(" (Script)", "");
+                var componentContent = isDataComponent ? EditorGUIUtility.IconContent("DataComponent Icon") : EditorGUIUtility.ObjectContent(component, type);
                 element.iconImage = (Texture2D)componentContent.image;
-                element.tooltip = ObjectNames.GetInspectorTitle(component).Replace(" (Script)", "");
                 this.Add(element);
             }
         }
